@@ -23,8 +23,17 @@ public class WaveformPanel extends PianoRollPanel {
     }
 
     /**
+     * returns the ID of the annotation pane for this panel
+     * @return ID of the annotation pane for this panel
+     */
+    @Override
+    protected String getAnnotationPaneId() {
+        return "waveform";
+    }
+
+    /**
      * draw the waveform
-     * @param g
+     * @param g graphics context
      */
     @Override
     protected void paintComponent(Graphics g) {
@@ -56,7 +65,7 @@ public class WaveformPanel extends PianoRollPanel {
 
     /**
      * on mouse enter event
-     * @param e
+     * @param e MouseEvent
      */
     @Override
     public void mouseEntered(MouseEvent e) {
@@ -68,7 +77,7 @@ public class WaveformPanel extends PianoRollPanel {
 
     /**
      * on mouse exit event
-     * @param e
+     * @param e MouseEvent
      */
     @Override
     public void mouseExited(MouseEvent e) {
@@ -80,7 +89,7 @@ public class WaveformPanel extends PianoRollPanel {
 
     /**
      * on mouse exit event
-     * @param e
+     * @param e MouseEvent
      */
     @Override
     public void mouseMoved(MouseEvent e) {
@@ -92,7 +101,7 @@ public class WaveformPanel extends PianoRollPanel {
 
     /**
      * on mouse click event
-     * @param e
+     * @param e MouseEvent
      */
     @Override
     public void mouseClicked(MouseEvent e) {
@@ -132,7 +141,7 @@ public class WaveformPanel extends PianoRollPanel {
 
     /**
      * on mouse drag event
-     * @param e
+     * @param e MouseEvent
      */
     @Override
     public void mouseDragged(MouseEvent e) {

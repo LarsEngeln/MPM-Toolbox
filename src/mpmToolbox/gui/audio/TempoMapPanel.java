@@ -1,6 +1,7 @@
 package mpmToolbox.gui.audio;
 
 import com.alee.laf.menu.WebPopupMenu;
+import com.alee.laf.menu.WebMenuItem;
 import meico.mpm.Mpm;
 import meico.mpm.elements.Part;
 import meico.mpm.elements.Performance;
@@ -19,6 +20,7 @@ import mpmToolbox.projectData.alignment.PianoRoll;
 import mpmToolbox.supplementary.Tools;
 
 import javax.swing.tree.TreePath;
+import mpmToolbox.projectData.annotations.AnnotationPlacement;
 import java.awt.*;
 import java.awt.event.*;
 import java.awt.geom.Point2D;
@@ -39,8 +41,17 @@ public class TempoMapPanel extends PianoRollPanel implements ComponentListener, 
     private int halfSize = 1;
 
     /**
+     * Returns the ID of the annotation pane for this panel.
+     * @return ID of the annotation pane for this panel
+     */
+    @Override
+    protected String getAnnotationPaneId() {
+        return "tempomap";
+    }
+
+    /**
      * constructor
-     * @param parent
+     * @param parent AudioDocumentData
      */
     protected TempoMapPanel(AudioDocumentData parent) {
         this(parent, "<html><center>Select a performance to visualize its tempomap here.<p style='margin-top:7'>In contrast to the audio-related panels, the information here is displayed along the musical, i.e. symbolic, time domain, not milliseconds.</p></center></html>");
@@ -48,8 +59,8 @@ public class TempoMapPanel extends PianoRollPanel implements ComponentListener, 
 
     /**
      * constructor
-     * @param parent
-     * @param noDataText
+     * @param parent AudioDocumentData
+     * @param noDataText String
      */
     protected TempoMapPanel(AudioDocumentData parent, String noDataText) {
         super(parent, noDataText);
@@ -80,7 +91,7 @@ public class TempoMapPanel extends PianoRollPanel implements ComponentListener, 
 
     /**
      * draw the component
-     * @param g
+     * @param g graphics context
      */
     @Override
     protected void paintComponent(Graphics g) {
@@ -144,7 +155,7 @@ public class TempoMapPanel extends PianoRollPanel implements ComponentListener, 
 
     /**
      * helper method to draw the piano roll
-     * @param g2d
+     * @param g2d Graphics2D context
      * @return success
      */
     @Override
@@ -189,11 +200,11 @@ public class TempoMapPanel extends PianoRollPanel implements ComponentListener, 
 
     /**
      * retrieve the piano roll from the parent
-     * @param fromTicks
-     * @param toTicks
-     * @param width
-     * @param height
-     * @return
+     * @param fromTicks starting tick
+     * @param toTicks ending tick
+     * @param width width of the piano roll
+     * @param height height of the piano roll
+     * @return PianoRoll object
      */
     @Override
     protected PianoRoll retrievePianoRoll(double fromTicks, double toTicks, int width, int height) {
@@ -207,7 +218,7 @@ public class TempoMapPanel extends PianoRollPanel implements ComponentListener, 
 
     /**
      * helper method to draw the tempoMap in this panel
-     * @param g2d
+     * @param g2d Graphics2D context
      */
     private void drawTempoMap(Graphics2D g2d) {
         if (this.tempoData.isEmpty())
@@ -339,7 +350,7 @@ public class TempoMapPanel extends PianoRollPanel implements ComponentListener, 
 
     /**
      * draw the lines of the mouse cursor in the Graphics2D object
-     * @param g2d
+     * @param g2d Graphics2D context
      * @return true if a valid mouse position was available and the drawing was successful
      */
     @Override
@@ -367,7 +378,7 @@ public class TempoMapPanel extends PianoRollPanel implements ComponentListener, 
 
     /**
      * draw the playback cursor line in the Graphics2D object
-     * @param g2d
+     * @param g2d Graphics2D context
      */
     @Override
     protected void drawPlaybackCursor(Graphics2D g2d) {
@@ -412,8 +423,8 @@ public class TempoMapPanel extends PianoRollPanel implements ComponentListener, 
 
     /**
      * find the tempo instruction that was clicked at mouse position (x, y)
-     * @param x
-     * @param y
+     * @param x horizontal pixel position
+     * @param y vertical pixel position
      * @return the tempo instruction or null
      */
     private TempoMapPanelElement getTempoInstructionAt(int x, int y) {
@@ -452,7 +463,7 @@ public class TempoMapPanel extends PianoRollPanel implements ComponentListener, 
 
     /**
      * getter for the tempoMap that is currently displayed
-     * @return
+     * @return tempoMap that is currently displayed
      */
     public TempoMap getTempoMap() {
         return this.tempoMap;
@@ -468,7 +479,7 @@ public class TempoMapPanel extends PianoRollPanel implements ComponentListener, 
 
     /**
      * process a mouse drag event; to be invoked when scrolling should be performed solely by this panel and not in sync with the other panels
-     * @param e
+     * @param e MouseEvent
      */
     private void scroll(MouseEvent e) {
         if (this.parent.getMouseCursor() == null)
@@ -500,8 +511,8 @@ public class TempoMapPanel extends PianoRollPanel implements ComponentListener, 
 
     /**
      * this is used when solely this panel needs to perform a zoom operation
-     * @param pivotTick
-     * @param zoomFactor
+     * @param pivotTick the tick position that should remain at the same pixel position during the zoom operation
+     * @param zoomFactor the factor by which the zoom should be performed; negative values mean zoom in, positive values mean zoom out
      */
     private void zoom(int pivotTick, double zoomFactor) {
         if (zoomFactor == 0.0)
@@ -533,16 +544,56 @@ public class TempoMapPanel extends PianoRollPanel implements ComponentListener, 
     }
 
     /**
+     * this panel is in the tick domain, so the pixel positions are converted via the alignment
+     * @param x pixel position
+     * @return milliseconds position
+     */
+    @Override
+    protected double xToMilliseconds(double x) {
+        if ((this.parent.getAudio() == null) || (this.parent.getAlignment() == null) || (this.getWidth() <= 0))
+            return super.xToMilliseconds(x);
+        double ticks = ((x / this.getWidth()) * (this.parent.getRightmostTick() - this.parent.getLeftmostTick())) + this.parent.getLeftmostTick();
+        double[] ms = this.parent.getAlignment().getCorrespondingMillisecondsDate(ticks);
+        return (ms[0] + ms[1]) / 2.0;
+    }
+
+    /**
+     * this panel is in the tick domain, so the pixel positions are converted via the alignment
+     * @param milliseconds milliseconds position
+     * @return pixel position
+     */
+    @Override
+    protected double millisecondsToX(double milliseconds) {
+        if ((this.parent.getAudio() == null) || (this.parent.getAlignment() == null) || (this.getWidth() <= 0))
+            return super.millisecondsToX(milliseconds);
+        double[] ticks = this.parent.getAlignment().getCorrespondingTickDate(milliseconds);
+        double tick = (ticks[0] + ticks[1]) / 2.0;
+        return ((tick - this.parent.getLeftmostTick()) / (this.parent.getRightmostTick() - this.parent.getLeftmostTick())) * this.getWidth();
+    }
+
+    /**
      * create a context menu for the position of the mouse click;
      * further entries to the menu may be added by inheritances
-     * @param e
-     * @return
+     * @param e MouseEvent
+     * @return ContextMenu
      */
     @Override
     protected WebPopupMenu getContextMenu(MouseEvent e) {
         TempoMapPanelElement tempo = this.getTempoInstructionAt(e.getX(), e.getY());
-        if (tempo == null)
-            return null;
+        if (tempo == null) {
+            WebPopupMenu menu = new WebPopupMenu();
+            WebMenuItem addAnnotation = new WebMenuItem("Add Annotation");
+            addAnnotation.addActionListener(actionEvent -> {
+                if (this.getWidth() <= 0) {
+                    return;
+                }
+                double relX = Math.max(0.0, Math.min(1.0, e.getPoint().getX() / (double) this.getWidth()));
+                double relY = Math.max(0.0, Math.min(1.0, e.getPoint().getY() / (double) Math.max(1, this.getHeight())));
+                this.parent.getParent().getAnnotationManager().create(AnnotationPlacement.TabType.AUDIO, Math.max(0.0, this.xToMilliseconds(e.getPoint().getX())), relY, (this.parent.getAudio() == null) ? "" : this.parent.getAudio().getFile().getAbsolutePath(), this.getAnnotationPaneId());
+            });
+            menu.add(addAnnotation);
+            return menu;
+        }
 
         MpmTree mpmTree = this.parent.parent.getMpmTree();              // a handle to the mpm tree
         MpmTreeNode mpmTreeNode = mpmTree.findNode(tempo.tempoData.xml, true);    // get the mpm tree's node that corresponds with the selected node
@@ -551,12 +602,24 @@ public class TempoMapPanel extends PianoRollPanel implements ComponentListener, 
         mpmTree.setSelectedNode(mpmTreeNode);                           // select the node in the mpm tree
         mpmTree.scrollPathToVisible(mpmTreeNode.getTreePath());         // scroll the tree so the node is visible
 
-        return MpmEditingTools.makeMpmTreeContextMenu(mpmTreeNode, mpmTree);
+        WebPopupMenu menu = MpmEditingTools.makeMpmTreeContextMenu(mpmTreeNode, mpmTree);
+        menu.addSeparator();
+        WebMenuItem addAnnotation = new WebMenuItem("Add Annotation");
+        addAnnotation.addActionListener(actionEvent -> {
+            if (this.getWidth() <= 0) {
+                return;
+            }
+            double relX = Math.max(0.0, Math.min(1.0, e.getPoint().getX() / (double) this.getWidth()));
+            double relY = Math.max(0.0, Math.min(1.0, e.getPoint().getY() / (double) Math.max(1, this.getHeight())));
+            this.parent.getParent().getAnnotationManager().create(AnnotationPlacement.TabType.AUDIO, Math.max(0.0, this.xToMilliseconds(e.getPoint().getX())), relY, (this.parent.getAudio() == null) ? "" : this.parent.getAudio().getFile().getAbsolutePath(), this.getAnnotationPaneId());
+        });
+        menu.add(addAnnotation);
+        return menu;
     }
 
     /**
      * on mouse click event
-     * @param e
+     * @param e MouseEvent
      */
     @Override
     public void mouseClicked(MouseEvent e) {
@@ -576,17 +639,25 @@ public class TempoMapPanel extends PianoRollPanel implements ComponentListener, 
                         MpmEditingTools.quickOpenEditor(mpmTreeNode, mpmTree);  // open editor dialog
                     break;
                 case MouseEvent.BUTTON3:                                    // right click = context menu
-                    WebPopupMenu menu = MpmEditingTools.makeMpmTreeContextMenu(mpmTreeNode, mpmTree);
+                    WebPopupMenu menu = this.getContextMenu(e);
                     menu.show(this, e.getX() - 25, e.getY());
                     break;
             }
-        } else
+        } else {
+            if (e.getButton() == MouseEvent.BUTTON3) {
+                WebPopupMenu menu = this.getContextMenu(e);
+                if (menu != null) {
+                    menu.show(this, e.getX() - 25, e.getY());
+                    return;
+                }
+            }
             super.mouseClicked(e);  // select the note that has been clicked, if any
+        }
     }
 
     /**
      * on mouse press event
-     * @param e
+     * @param e MouseEvent
      */
     @Override
     public void mousePressed(MouseEvent e) {
@@ -595,7 +666,7 @@ public class TempoMapPanel extends PianoRollPanel implements ComponentListener, 
 
     /**
      * on mouse release event
-     * @param e
+     * @param e MouseEvent
      */
     @Override
     public void mouseReleased(MouseEvent e) {
@@ -605,7 +676,7 @@ public class TempoMapPanel extends PianoRollPanel implements ComponentListener, 
 
     /**
      * on mouse enter event
-     * @param e
+     * @param e MouseEvent
      */
     @Override
     public void mouseEntered(MouseEvent e) {
@@ -617,7 +688,7 @@ public class TempoMapPanel extends PianoRollPanel implements ComponentListener, 
 
     /**
      * on mouse exit event
-     * @param e
+     * @param e MouseEvent
      */
     @Override
     public void mouseExited(MouseEvent e) {
@@ -629,7 +700,7 @@ public class TempoMapPanel extends PianoRollPanel implements ComponentListener, 
 
     /**
      * on mouse move event
-     * @param e
+     * @param e MouseEvent
      */
     @Override
     public void mouseMoved(MouseEvent e) {
@@ -648,7 +719,7 @@ public class TempoMapPanel extends PianoRollPanel implements ComponentListener, 
 
     /**
      * on mouse drag event
-     * @param e
+     * @param e MouseEvent
      */
     @Override
     public void mouseDragged(MouseEvent e) {
@@ -671,7 +742,7 @@ public class TempoMapPanel extends PianoRollPanel implements ComponentListener, 
 
     /**
      * on mouse wheel event
-     * @param e
+     * @param e MouseWheelEvent
      */
     @Override
     public void mouseWheelMoved(MouseWheelEvent e) {

@@ -12,6 +12,7 @@ import mpmToolbox.gui.msmTree.MsmTreeNode;
 import mpmToolbox.projectData.alignment.Note;
 import mpmToolbox.projectData.alignment.PianoRoll;
 
+import mpmToolbox.projectData.annotations.AnnotationPlacement;
 import java.awt.*;
 import java.awt.event.*;
 
@@ -141,6 +142,10 @@ public class PianoRollPanel extends MeasurePanel implements ComponentListener, M
 //        return (new Alignment(this.parent.parent.getSyncPlayer().getSelectedPerformance().perform(this.parent.parent.getMsm()), null)).getPianoRoll(fromMilliseconds, toMilliseconds, width, height);
     }
 
+    /**
+     * check whether the mouse is currently in this panel
+     * @return true if the mouse is in this panel, false otherwise
+     */
     public boolean mouseInThisPanel() {
         return this.mousePositionY != null;
     }
@@ -194,8 +199,8 @@ public class PianoRollPanel extends MeasurePanel implements ComponentListener, M
     /**
      * create a context menu for the position of the mouse click;
      * further entries to the menu may be added by inheritances
-     * @param e
-     * @return
+     * @param e mouse event that triggered the context menu
+     * @return the context menu
      */
     protected WebPopupMenu getContextMenu(MouseEvent e) {
         WebPopupMenu menu = new WebPopupMenu();
@@ -236,6 +241,17 @@ public class PianoRollPanel extends MeasurePanel implements ComponentListener, M
         });
         menu.add(playFromHere);
 
+        WebMenuItem addProjectAnnotation = new WebMenuItem("Add Annotation");
+        addProjectAnnotation.addActionListener(actionEvent -> {
+            if (this.getWidth() <= 0) {
+                return;
+            }
+            double relativeX = Math.max(0.0, Math.min(1.0, e.getPoint().getX() / (double) this.getWidth()));
+            double relativeY = Math.max(0.0, Math.min(1.0, e.getPoint().getY() / (double) Math.max(1, this.getHeight())));
+            this.parent.getParent().getAnnotationManager().create(AnnotationPlacement.TabType.AUDIO, Math.max(0.0, this.xToMilliseconds(e.getPoint().getX())), relativeY, (this.parent.getAudio() == null) ? "" : this.parent.getAudio().getFile().getAbsolutePath(), this.getAnnotationPaneId());
+        });
+        menu.add(addProjectAnnotation);
+
         this.appendMeasurementMenu(menu);
 
         return menu;
@@ -243,7 +259,7 @@ public class PianoRollPanel extends MeasurePanel implements ComponentListener, M
 
     /**
      * the action to be performed on component resize
-     * @param e
+     * @param e mouse event
      */
     @Override
     public void componentResized(ComponentEvent e) {
@@ -252,7 +268,7 @@ public class PianoRollPanel extends MeasurePanel implements ComponentListener, M
 
     /**
      * the action to be performed on component move
-     * @param e
+     * @param e mouse event
      */
     @Override
     public void componentMoved(ComponentEvent e) {
@@ -260,7 +276,7 @@ public class PianoRollPanel extends MeasurePanel implements ComponentListener, M
 
     /**
      * the action to be performed on component show
-     * @param e
+     * @param e mouse event
      */
     @Override
     public void componentShown(ComponentEvent e) {
@@ -268,7 +284,7 @@ public class PianoRollPanel extends MeasurePanel implements ComponentListener, M
 
     /**
      * the action to be performed on component hide
-     * @param e
+     * @param e mouse event
      */
     @Override
     public void componentHidden(ComponentEvent e) {
@@ -276,7 +292,7 @@ public class PianoRollPanel extends MeasurePanel implements ComponentListener, M
 
     /**
      * on mouse press event
-     * @param e
+     * @param e mouse event
      */
     @Override
     public void mousePressed(MouseEvent e) {
@@ -284,7 +300,7 @@ public class PianoRollPanel extends MeasurePanel implements ComponentListener, M
 
     /**
      * on mouse release event
-     * @param e
+     * @param e mouse event
      */
     @Override
     public void mouseReleased(MouseEvent e) {
@@ -295,7 +311,7 @@ public class PianoRollPanel extends MeasurePanel implements ComponentListener, M
 
     /**
      * on mouse enter event
-     * @param e
+     * @param e mouse event
      */
     @Override
     public void mouseEntered(MouseEvent e) {
@@ -306,7 +322,7 @@ public class PianoRollPanel extends MeasurePanel implements ComponentListener, M
 
     /**
      * on mouse exit event
-     * @param e
+     * @param e mouse event
      */
     @Override
     public void mouseExited(MouseEvent e) {
@@ -317,7 +333,7 @@ public class PianoRollPanel extends MeasurePanel implements ComponentListener, M
 
     /**
      * on mouse move event
-     * @param e
+     * @param e mouse event
      */
     @Override
     public void mouseMoved(MouseEvent e) {
@@ -333,7 +349,7 @@ public class PianoRollPanel extends MeasurePanel implements ComponentListener, M
 
     /**
      * on mouse click event
-     * @param e
+     * @param e mouse event
      */
     @Override
     public void mouseClicked(MouseEvent e) {
@@ -352,7 +368,7 @@ public class PianoRollPanel extends MeasurePanel implements ComponentListener, M
 
     /**
      * on mouse drag event
-     * @param e
+     * @param e mouse event
      */
     @Override
     public void mouseDragged(MouseEvent e) {
@@ -394,7 +410,7 @@ public class PianoRollPanel extends MeasurePanel implements ComponentListener, M
 
     /**
      * on mouse wheel event
-     * @param e
+     * @param e mouse event
      */
     @Override
     public void mouseWheelMoved(MouseWheelEvent e) {

@@ -7,9 +7,14 @@ import com.alee.laf.menu.WebMenuItem;
 import com.alee.laf.menu.WebPopupMenu;
 import com.alee.laf.panel.WebPanel;
 import mpmToolbox.gui.Settings;
+import mpmToolbox.gui.annotations.AnnotationManager;
+import mpmToolbox.gui.annotations.AnnotationOverlayLayer;
 import mpmToolbox.gui.audio.utilities.CsvImportDialog;
+import mpmToolbox.projectData.annotations.AnnotationLink;
+import mpmToolbox.projectData.annotations.AnnotationPlacement;
 import mpmToolbox.supplementary.Tools;
 
+import javax.swing.*;
 import java.awt.*;
 import java.awt.geom.Path2D;
 import java.util.ArrayList;
@@ -33,6 +38,7 @@ public class MeasurePanel extends WebPanel {
 
     protected final AudioDocumentData parent;
     protected final WebLabel measurementPlaceholder;
+    private final AnnotationOverlayLayer annotationOverlayLayer;
 
     /** Panel-local visibility overrides: true = visible in this panel. */
     private final IdentityHashMap<MeasurementData, Boolean> localVisibility = new IdentityHashMap<>();
@@ -45,23 +51,84 @@ public class MeasurePanel extends WebPanel {
     protected MeasurePanel(AudioDocumentData parent) {
         super();
         this.parent = parent;
+        this.annotationOverlayLayer = new AnnotationOverlayLayer(this, parent.getParent().getAnnotationManager(), AnnotationPlacement.TabType.AUDIO);
+        this.annotationOverlayLayer.setVisibleWhen(this::isContentVisible);
+        this.annotationOverlayLayer.setPaneId(this.getAnnotationPaneId());
+        this.annotationOverlayLayer.setPlacementInitializer(placement -> {
+            if (this.parent.getAudio() != null) {
+                placement.setSource(this.parent.getAudio().getFile().getAbsolutePath());
+            }
+        });
+        this.annotationOverlayLayer.setFilter(placement -> (this.parent.getAudio() != null) && this.parent.getAudio().getFile().getAbsolutePath().equals(placement.getSource()));
+        this.annotationOverlayLayer.setLinkResolver(e -> {
+            if (this.parent.getAudio() == null) {
+                return null;
+            }
+            double ms = this.xToMilliseconds(e.getX());
+            AnnotationLink link = new AnnotationLink(AnnotationLink.LinkType.TIMESTAMP, Double.toString(ms));
+            link.setSource(this.parent.getAudio().getFile().getAbsolutePath());
+            return link;
+        });
+        // the x position of an annotation is a time in milliseconds, so it stays at its time when zooming or panning; y and the size are relative to the panel
+        this.annotationOverlayLayer.setProjection(new AnnotationOverlayLayer.Projection() {
+            @Override
+            public Point anchor(AnnotationPlacement placement) {
+                return new Point((int) Math.round(millisecondsToX(placement.getX())), (int) Math.round(placement.getY() * getHeight()));
+            }
+
+            @Override
+            public void moveTo(AnnotationPlacement placement, Point anchor) {
+                placement.setX(Math.max(0.0, xToMilliseconds(anchor.x)));
+                placement.setY(Math.max(0.0, Math.min(1.0, anchor.y / (double) Math.max(1, getHeight()))));
+            }
+
+            @Override
+            public double xUnitToPixel() {
+                return Math.max(1, getWidth());
+            }
+
+            @Override
+            public double yUnitToPixel() {
+                return Math.max(1, getHeight());
+            }
+        });
+        this.setLayout(new OverlayLayout(this));
         this.measurementPlaceholder = new WebLabel("", WebLabel.CENTER);
         this.measurementPlaceholder.setOpaque(false);
+        this.measurementPlaceholder.setAlignmentX(0.5f);
+        this.measurementPlaceholder.setAlignmentY(0.5f);
+        this.annotationOverlayLayer.setAlignmentX(0.5f);
+        this.annotationOverlayLayer.setAlignmentY(0.5f);
         this.add(this.measurementPlaceholder);
+        this.add(this.annotationOverlayLayer);
         this.updateMeasurementPlaceholder();
     }
 
     /**
-     * Returns whether the given MeasurementData is visible in THIS panel.
-     * @param data the MeasurementData to check
+     * @return true if the panel currently shows its actual content, so annotations should be rendered
+     */
+    protected boolean isContentVisible() {
+        return this.parent.getAudio() != null;
+    }
+
+    /**
+     * @return the id that identifies this pane for annotation placements; it must be a constant
+     */
+    protected String getAnnotationPaneId() {
+        return "";
+    }
+
+    /**
+     * Returns whether the given AnnotationData is visible in THIS panel.
+     * @param data the AnnotationData to check
      */
     protected boolean isVisibleInPanel(MeasurementData data) {
         return localVisibility.getOrDefault(data, data.isVisible());
     }
 
     /**
-     * Set visibility of the given MeasurementData for this panel only.
-     * @param data the MeasurementData to set visibility for
+     * Set visibility of the given AnnotationData for this panel only.
+     * @param data the AnnotationData to set visibility for
      * @param visible true to show this dataset in this panel, false to hide it (overrides the dataset's own visibility setting)
      */
     protected void setVisibleInPanel(MeasurementData data, boolean visible) {
@@ -82,9 +149,74 @@ public class MeasurePanel extends WebPanel {
         this.repaint();
     }
 
+    /**
+     * Convert a horizontal pixel position of this panel to a time.
+     * @param x horizontal pixel position
+     * @return milliseconds
+     */
+    protected double xToMilliseconds(double x) {
+        if (this.parent.getAudio() == null) {
+            return 0.0;
+        }
+        return (this.parent.getSampleIndex(x) * 1000.0) / this.parent.getAudio().getFrameRate();
+    }
+
+    /**
+     * Convert a time to a horizontal pixel position of this panel.
+     * @param milliseconds the time
+     * @return horizontal pixel position
+     */
+    protected double millisecondsToX(double milliseconds) {
+        if (this.parent.getAudio() == null) {
+            return 0.0;
+        }
+        double sample = (milliseconds * this.parent.getAudio().getFrameRate()) / 1000.0;
+        double span = Math.max(1, this.parent.getRightmostSample() - this.parent.getLeftmostSample());
+        return ((sample - this.parent.getLeftmostSample()) / span) * this.parent.getWaveformPanel().getWidth();
+    }
+
+    /**
+     * Draw the panel's content.
+     * @param g graphics context
+     */
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
+    }
+
+    /**
+     * The timestamps of the hovered/selected annotation and the hovered link are drawn on top of the panel's content, but below the annotations.
+     * @param g graphics context
+     */
+    @Override
+    protected void paintChildren(Graphics g) {
+        this.paintActiveTimestamps(g);
+        super.paintChildren(g);
+    }
+
+    /**
+     * Draw the timestamps of the hovered/selected annotation and the hovered link on top of the panel's content, but below the annotations.
+     * @param g graphics context
+     */
+    private void paintActiveTimestamps(Graphics g) {
+        if (!this.isContentVisible()) {
+            return;
+        }
+        AnnotationManager manager = this.parent.getParent().getAnnotationManager();
+        if (!manager.isOverlayVisible()) {
+            return;
+        }
+        Graphics2D g2 = (Graphics2D) g.create();
+        try {
+            for (double ms : manager.getActiveTimestamps(this.parent.getAudio().getFile().getAbsolutePath())) {
+                int x = (int) Math.round(this.millisecondsToX(ms));
+                if ((x >= 0) && (x <= this.getWidth())) {
+                    AnnotationManager.drawTimestampLine(g2, x, 0, this.getHeight());
+                }
+            }
+        } finally {
+            g2.dispose();
+        }
     }
 
     /**
@@ -92,8 +224,9 @@ public class MeasurePanel extends WebPanel {
      * @param g2 graphics context
      */
     protected void paintMeasurements(Graphics2D g2) {
-        if (this.parent.getAudio() == null)
+        if (this.parent.getAudio() == null) {
             return;
+        }
         int w = this.getWidth();
         if (w <= 0) return;
 
@@ -118,8 +251,9 @@ public class MeasurePanel extends WebPanel {
      * @param toHz   spectrogram max frequency in Hz (NaN = auto y-axis)
      */
     protected void paintMeasurements(Graphics2D g2, double fromHz, double toHz) {
-        if (this.parent.getAudio() == null)
+        if (this.parent.getAudio() == null) {
             return;
+        }
         int w = this.getWidth();
         if (w <= 0) return;
 
@@ -186,7 +320,7 @@ public class MeasurePanel extends WebPanel {
     }
 
     /**
-     * Draw one MeasurementData by dispatching each value line to the appropriate draw method.
+     * Draw one AnnotationData by dispatching each value line to the appropriate draw method.
      *
      * @param g2     graphics context
      * @param data   the dataset to draw
@@ -485,12 +619,18 @@ public class MeasurePanel extends WebPanel {
         }
     }
 
-    private static Color withAlpha(Color c, int alpha) {
-        return new Color(c.getRed(), c.getGreen(), c.getBlue(), alpha);
+    /**
+     * Helper to create a new Color object with the same RGB values as the given color, but with a different alpha value.
+     * @param color the original color
+     * @param alpha the new alpha value
+     * @return a new Color object with the same RGB values as c and the specified alpha
+     */
+    private static Color withAlpha(Color color, int alpha) {
+        return new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha);
     }
 
     /**
-     * Append an "Measurements" submenu to the given context menu, allowing to toggle visibility and edit each dataset.
+     * Append a "Measurements" submenu to the given context menu, allowing to toggle visibility and edit each dataset.
      * @param menu the context menu to append to
      */
     protected void appendMeasurementMenu(WebPopupMenu menu) {
@@ -607,9 +747,18 @@ public class MeasurePanel extends WebPanel {
         return null;
     }
 
+    /**
+     * Get the millisecond timestamp of the given line at index i, taking into account whether it's a MARKS line or a TIME line, and applying the offset.
+     * @param timeLine the TIME line, or null if not applicable
+     * @param valueLine the value or MARKS line
+     * @param isMarks whether the line is a MARKS line
+     * @param i the index
+     * @param offsetMs the offset in milliseconds
+     * @return the millisecond timestamp
+
+     */
     private static double msAt(MeasurementDataLine timeLine, MeasurementDataLine valueLine, boolean isMarks, int i, double offsetMs) {
         if (isMarks) return valueLine.getUnit().toMilliseconds(valueLine.getValue(i)) + offsetMs;
         return timeLine.getUnit().toMilliseconds(timeLine.getValue(i)) + offsetMs;
     }
 }
-

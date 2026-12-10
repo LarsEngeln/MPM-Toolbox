@@ -468,8 +468,20 @@ public class FileDrop
      // END 2007-09-12 Nathan Blomquist -- Linux (KDE/Gnome) support added.
      
     
+    /** Components with this client property set to TRUE keep their own drop target. */
+    public static final String SKIP_PROPERTY = "FileDrop.skip";
+
+    /**
+     * Recursively set the component and all children as drop targets.
+     * @param out Optional java.io.PrintStream for logging drag and drop messages
+     * @param c Component to set as a drop target
+     * @param recursive Recursively set children as drop targets
+     */
     private void makeDropTarget( final java.io.PrintStream out, final java.awt.Component c, boolean recursive )
     {
+        if( (c instanceof javax.swing.JComponent) && Boolean.TRUE.equals( ((javax.swing.JComponent) c).getClientProperty( SKIP_PROPERTY ) ) )
+            return;
+
         // Make drop target
         final java.awt.dnd.DropTarget dt = new java.awt.dnd.DropTarget();
         try

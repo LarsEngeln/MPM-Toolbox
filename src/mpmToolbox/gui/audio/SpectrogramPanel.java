@@ -33,8 +33,28 @@ public class SpectrogramPanel extends PianoRollPanel {
     }
 
     /**
+     * annotations are only rendered while the spectrogram itself is visible
+     */
+    @Override
+    protected boolean isContentVisible() {
+        return super.isContentVisible()
+                && (this.parent.getSpectrogramImage() != null)
+                && !this.noData.isShowing()
+                && ((this.spectrogramSpecs == null) || !this.spectrogramSpecs.isShowing());
+    }
+
+    /**
+     * Returns the ID of the annotation pane for this panel.
+     * @return ID of the annotation pane for this panel
+     */
+    @Override
+    protected String getAnnotationPaneId() {
+        return "spectrogram";
+    }
+
+    /**
      * draw the waveform
-     * @param g
+     * @param g graphics context
      */
     @Override
     protected void paintComponent(Graphics g) {
@@ -116,7 +136,7 @@ public class SpectrogramPanel extends PianoRollPanel {
     /**
      * the action to be performed on component resize
      *
-     * @param e
+     * @param e component event
      */
     @Override
     public void componentResized(ComponentEvent e) {
@@ -126,7 +146,7 @@ public class SpectrogramPanel extends PianoRollPanel {
 
     /**
      * on mouse enter event
-     * @param e
+     * @param e mouse event
      */
     @Override
     public void mouseEntered(MouseEvent e) {
@@ -138,7 +158,7 @@ public class SpectrogramPanel extends PianoRollPanel {
 
     /**
      * on mouse exit event
-     * @param e
+     * @param e mouse event
      */
     @Override
     public void mouseExited(MouseEvent e) {
@@ -150,7 +170,7 @@ public class SpectrogramPanel extends PianoRollPanel {
 
     /**
      * on mouse exit event
-     * @param e
+     * @param e mouse event
      */
     @Override
     public void mouseMoved(MouseEvent e) {
@@ -163,7 +183,7 @@ public class SpectrogramPanel extends PianoRollPanel {
     /**
      * on mouse click event
      *
-     * @param e
+     * @param e mouse event
      */
     @Override
     public void mouseClicked(MouseEvent e) {
@@ -203,7 +223,7 @@ public class SpectrogramPanel extends PianoRollPanel {
 
     /**
      * on mouse drag event
-     * @param e
+     * @param e mouse event
      */
     @Override
     public void mouseDragged(MouseEvent e) {
@@ -215,7 +235,7 @@ public class SpectrogramPanel extends PianoRollPanel {
 
     /**
      * on mouse wheel event
-     * @param e
+     * @param e mouse event
      */
     @Override
     public void mouseWheelMoved(MouseWheelEvent e) {
