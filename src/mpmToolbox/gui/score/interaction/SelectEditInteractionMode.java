@@ -72,7 +72,7 @@ public final class SelectEditInteractionMode extends AbstractInteractionMode {
     @Override
     public void mouseExited(MouseEvent mouseEvent) {
         if (!mouseEvent.isControlDown()) {
-            clearTransientState();
+            clearStates();
         }
     }
 
@@ -267,8 +267,8 @@ public final class SelectEditInteractionMode extends AbstractInteractionMode {
      * Clears the transient state of this interaction mode, including any dragged element and current selection.
      */
     @Override
-    protected void clearTransientState() {
-        super.clearTransientState();
+    protected void clearStates() {
+        super.clearStates();
         this.draggedElement = null;
         this.currentSelection = null;
         this.noteMultiselect.clear();
