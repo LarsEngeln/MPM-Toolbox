@@ -206,6 +206,17 @@ public class AudioDocumentData extends DocumentData<WebPanel> {
     }
 
     /**
+     * Gets the playback position in symbolic time (MSM ticks) for the currently selected performance.
+     * @return the playback tick position, or null if no performance alignment is available
+     */
+    public Double getPlaybackTickPosition() {
+        if ((this.getAlignment() == null) || (this.getParent().getSyncPlayer().getSelectedPerformance() == null)) {
+            return null;
+        }
+        return this.playbackCursor.getTicks();
+    }
+
+    /**
      * access the mouse cursor
      * @return
      */
@@ -350,6 +361,22 @@ public class AudioDocumentData extends DocumentData<WebPanel> {
             return null;
 
         return ((PartChooserItem) this.partChooser.getSelectedItem()).getValue();
+    }
+
+    /**
+     * returns the fractions of the split pane dividers as a string that can be stored in the project file and restored later
+     * @return the fractions of the split pane dividers as a string
+     */
+    public String getSplitState() {
+        return mpmToolbox.gui.SplitPaneStateHelper.capture(this.splitPane);
+    }
+
+    /**
+     * sets the fractions of the split pane dividers from a string that was stored in the project file
+     * @param fractions fractions of the split pane dividers as a string
+     */
+    public void setSplitState(String fractions) {
+        mpmToolbox.gui.SplitPaneStateHelper.apply(this.splitPane, fractions);
     }
 
     /**
